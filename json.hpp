@@ -184,6 +184,14 @@ namespace ext::json {
 
     reference get (std::string_view json, std::string_view path);
 
+    // query1
+    //  - full query for a single result
+    //  - NOTE: no empty string_view substitution is performed
+    //
+    result query1 (std::string_view json, const std::span <const filter> & filters);
+
+    result query1 (std::string_view json, std::string_view path);
+
     // find
     //  - like get, but returns full 'result' 
     //     - meaning key and value vectors, and optional body references
@@ -194,18 +202,9 @@ namespace ext::json {
     //  - equals to query1, provided for parity
     //
     inline
-    result find (std::string_view json, std::string_view path) {
+        result find (std::string_view json, std::string_view path) {
         return query1 (json, path);
     }
-
-    // query1
-    //  - full query for a single result
-    //  - NOTE: no empty string_view substitution is performed
-    //
-    result query1 (std::string_view json, const std::span <const filter> & filters);
-
-    result query1 (std::string_view json, std::string_view path);
-
 }
 
 #endif
