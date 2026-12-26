@@ -34,8 +34,8 @@ namespace {
         std::vector <reference> tokens;
         // std::unordered_map <char *, bool> opt;
 
-        const std::string_view       text;
-        const std::vector <filter> & filters;
+        const std::string_view  text;
+        const std::span <const filter>  filters;
 
     public: // out
         results results;
@@ -55,7 +55,7 @@ namespace {
         std::size_t max_nesting_depth = 1024;
 
     public:
-        context (std::string_view text, const std::vector <filter> & filters)
+        context (std::string_view text, const std::span <const filter> & filters)
             : text (text)
             , filters (filters) {
 
@@ -181,6 +181,9 @@ namespace {
         }
 
         bool consider () {
+            if (this->nesting.empty ())
+                return true;
+
             if (this->nesting.size () >= this->filters.size ())
                 return false;
 
@@ -210,6 +213,12 @@ namespace {
         //  - determines if current tokens in 'this->result.key' match specific 'rule' 
         //
         bool match (const ext::json::rule & rule) noexcept {
+
+            if (rule.objects_only && this->nesting.back () != false)
+                return false;
+            if (rule.arrays_only && this->nesting.back () != true)
+                return false;
+
             if (!rule.trailing && (rule.tokens.size () < result.key.size ()))
                 return false;
 
@@ -488,21 +497,55 @@ namespace {
         }
     }
 
+    constexpr
+    void split (const std::string_view & string,
+                const std::string_view & separators,
+                auto reserve,
+                auto insert) {
+
+        std::size_t n = 1;
+        std::size_t i = std::string_view::npos;
+        std::size_t e = std::string_view::npos;
+
+        while ((i = string.find_first_of (separators, i + 1)) != std::string_view::npos) {
+            ++n;
+        }
+        reserve (n);
+
+        i = 0;
+        if (n > 1) {
+            while ((e = string.find_first_of (separators, i)) != std::string_view::npos) {
+                insert (string.substr (i, e - i), string [e]);
+                i = e + 1;
+            }
+        }
+        insert (string.substr (i), '\0');
+    };
 }
 
 ext::json::results
-ext::json::query (std::string_view text, const std::vector <filter> & filters) {
+ext::json::query (std::string_view text, const std::span <const filter> & filters) {
     context c (text, filters);
     c.process (false);
     return c.results;
 }
 
+ext::json::results
+ext::json::query (std::string_view text, std::string_view path) {
+    return query (text, filter::parse (path));
+}
+
 ext::json::result
-ext::json::query1 (std::string_view text, const std::vector <filter> & filters) {
+ext::json::query1 (std::string_view text, const std::span <const filter> & filters) {
     context c (text, filters);
     c.single_result = true;
     c.process (false);
     return c.result;
+}
+
+ext::json::result
+ext::json::query1 (std::string_view text, std::string_view path) {
+    return query1 (text, filter::parse (path));
 }
 
 ext::json::result
@@ -524,6 +567,15 @@ ext::json::find (std::string_view text, std::initializer_list <std::string_view>
 ext::json::reference
 ext::json::get (std::string_view text, std::initializer_list <std::string_view> keys) {
     auto r = ext::json::find (text, keys);
+    if (!r.value.empty ()) {
+        return r.value.front ();
+    } else
+        return {};
+}
+
+ext::json::reference
+ext::json::get (std::string_view text, std::string_view path) {
+    auto r = ext::json::query1 (text, path);
     if (!r.value.empty ()) {
         return r.value.front ();
     } else
@@ -569,4 +621,55 @@ std::string ext::json::unescape (std::string_view view) {
         insert_as_utf8 (c, r);
     }
     return r;
+}
+
+std::vector <filter> ext::json::filter::parse (std::string_view path) {
+    std::vector <filter> filters;
+
+    split (path, "/{["sv,
+           [&filters] (std::size_t size) {
+               filters.reserve (size);
+           },
+           [&filters] (std::string_view key, char separator) {
+
+               std::vector <rule> rules;
+               split (key, "|"sv,
+                      [&rules] (std::size_t size) {
+                          rules.reserve (size);
+                      },
+                      [&rules] (std::string_view token, char separator) {
+                          rule r;
+                          if (token.empty ()) {
+                              token = ext::json::rule::empty;
+                              r.trailing = false;
+                          }
+                          if (token.ends_with ('.')) {
+                              token.remove_suffix (1);
+                              r.trailing = false;
+                          }
+                          if (token == "*"sv) {
+                              token = ext::json::rule::any;
+                          }
+                          r.tokens.push_back (token);
+                          rules.push_back (r);
+                      });
+
+               if (key.empty ()) {
+                   rules.front ().tokens.front () = ext::json::rule::empty;
+                   rules.front ().trailing = false;
+               }
+
+               switch (separator) {
+                   case '{':
+                       for (auto & r : rules) r.objects_only = true;
+                       break;
+                   case '[':
+                       for (auto & r : rules) r.arrays_only = true;
+                       break;
+               }
+
+               filters.push_back (std::move (rules));
+           });
+
+    return filters;
 }

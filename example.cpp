@@ -1,5 +1,4 @@
 #include "json.hpp"
-#include <span>
 
 using namespace std::literals;
 
@@ -61,10 +60,22 @@ int main () {
     //  - while the later matches empty key, the former would require single empty token
 
     if (auto r = ext::json::get (text, { ""sv, "object"sv, "value"sv })) {
-        printf ("GET object:value: '%.*s'\n\n", (int) r.token.size (), r.token.data ());
+        printf ("GET object:value: '%.*s'\n", (int) r.token.size (), r.token.data ());
     } else {
-        printf ("GET object:value NOT FOUND\n\n");
+        printf ("GET object:value NOT FOUND\n");
     }
+
+    if (auto r = ext::json::get (text, "/object/value"sv)) {
+        printf ("GET object:value: '%.*s'\n", (int) r.token.size (), r.token.data ());
+    } else {
+        printf ("GET object:value NOT FOUND\n");
+    }// */
+
+    if (auto r = ext::json::get (text, "/aaa/value"sv)) {
+        printf ("GET aaa:value: '%.*s'\n", (int) r.token.size (), r.token.data ());
+    } else {
+        printf ("GET aaa:value NOT FOUND\n");
+    }// */
 
     // simple access to a first whole object
 
@@ -104,7 +115,7 @@ int main () {
 
     // query set of items
     //  - simplified filter construction: 'filter' can construct from 'string_view'
-
+    
     {
         std::vector <ext::json::filter> f;
         f.push_back (ext::json::rule::empty); // first element of proper JSON is empty
@@ -134,9 +145,10 @@ int main () {
 
     // query "currency" and "value" in "object" objects from the sample JSON
     //  - example of explicit construction of filters
-
+    //  - example of passing XPath-like query
+    
     {
-        std::vector <ext::json::filter> f;
+        /*std::vector <ext::json::filter> f;
         f.resize (3);
 
         f [0].rules.resize (1);
@@ -145,9 +157,9 @@ int main () {
         f [1].rules [0].tokens.push_back ("object"sv);
         f [2].rules.resize (2);
         f [2].rules [0].tokens.push_back ("currency"sv);
-        f [2].rules [1].tokens.push_back ("value"sv);
+        f [2].rules [1].tokens.push_back ("value"sv); // */
 
-        if (auto set = ext::json::query (text, f)) {
+        if (auto set = ext::json::query (text, "/object/currency|value"sv /* f */)) {
             printf ("QUERY currency&value found:\n");
 
             for (auto & o : set.objects) {
@@ -183,6 +195,6 @@ int main () {
     printf ("'%.*s' to \"", (int) s2.size (), s2.data ()); raw (u2);
     printf ("\", is it rocket \""); raw (rocket);
     printf ("\" ??? %s\n", u2 == rocket ? "true" : "false");
-
+    
     return 0;
 }

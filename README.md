@@ -8,7 +8,7 @@ Supports several extensions and unescaping into UTF-8.
 * No tree construction, just parsing
 * Searches value/member/objects according to a filter
 * Returns views into the original input, no conversions
-* Exrea function to unescape to UTF-8 (supports surrogate pairs)
+* Extra function to unescape to UTF-8 (supports surrogate pairs)
 * Transparently recovers from various syntax errors
 * Extension: Multi-token keys and values
 * Extension: Extra escape characters: `\v`, `\e` and `\'`
@@ -62,7 +62,7 @@ Exceptions:
     }
     )"sv;
 
-    if (auto r = ext::json::get (text, { ""sv, "object"sv, "value"sv })) {
+    if (auto r = ext::json::get (text, "/object/value"sv)) {
         printf ("'%.*s' on LINE %zu\n", (int) r.token.size (), r.token.data (), r.line);
     }
 
@@ -72,7 +72,7 @@ Expected output is:
 
 ## Performance
 
-It's probably the slowest JSON parser, because of constant allocations in token vectors.
+It's probably the slowest JSON parser, because of allocations in token vectors and no explicit SIMD usage.
 
 ## License
 
